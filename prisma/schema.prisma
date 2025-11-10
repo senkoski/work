@@ -1,0 +1,316 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Empresa {
+  id_empresa        Int       @id @default(autoincrement())
+  nome_empresa      String    @db.VarChar(255)
+  cnpj              String    @unique @db.VarChar(18)
+  email_empresarial String?   @db.VarChar(255)
+  telefone          String?   @db.VarChar(20)
+  cep               String?   @db.VarChar(9)
+  estado            String?   @db.Char(2)
+  cidade            String?   @db.VarChar(100)
+  bairro            String?   @db.VarChar(100)
+  endereco          String?   @db.VarChar(100)
+  numero            String?   @db.VarChar(10)
+  complemento       String?   @db.VarChar(100)
+  referencia        String?   @db.VarChar(255)
+  status_ativo      Boolean   @default(true)
+  data_criacao      DateTime  @default(now())
+  data_atualizacao  DateTime  @default(now()) @updatedAt
+
+  usuarios          Usuario[]
+  produtos          EstoqueProduto[]
+  categorias        CategoriaProduto[]
+  departamentos     Departamento[]
+  cargos            Cargo[]
+  bens              BemPatrimonial[]
+  notasFiscais      NotaFiscal[]
+  tickets           Ticket[]
+  relatorios        Relatorio[]
+  logsAuditoria     LogAuditoria[]
+
+  @@map("empresas")
+}
+
+model Permissao {
+  id_permissao              Int      @id @default(autoincrement())
+  nome_permissao            String   @db.VarChar(50)
+  descricao                 String?
+  nivel_acesso              Int
+  pode_gerenciar_usuarios   Boolean  @default(false)
+  pode_gerenciar_empresas   Boolean  @default(false)
+  pode_gerenciar_patrimonio Boolean  @default(false)
+  pode_gerenciar_estoque    Boolean  @default(false)
+  pode_gerenciar_fiscal     Boolean  @default(false)
+  pode_gerar_relatorios     Boolean  @default(false)
+  data_criacao              DateTime @default(now())
+
+  usuarios Usuario[]
+
+  @@map("permissoes")
+}
+
+model Departamento {
+  id_departamento   Int      @id @default(autoincrement())
+  id_empresa        Int
+  nome_departamento String   @db.VarChar(255)
+  descricao         String?
+  responsavel       String?  @db.VarChar(255)
+  telefone          String?  @db.VarChar(20)
+  email             String?  @db.VarChar(255)
+  status_ativo      Boolean  @default(true)
+  data_criacao      DateTime @default(now())
+  data_atualizacao  DateTime @default(now()) @updatedAt
+
+  empresa                Empresa               @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  cargos                 Cargo[]
+  bens                   BemPatrimonial[]
+  movimentacoesEstoque   MovimentacaoEstoque[]
+  tickets                Ticket[]
+
+  @@map("departamentos")
+}
+
+model Cargo {
+  id_cargo          Int      @id @default(autoincrement())
+  id_empresa        Int
+  id_departamento   Int
+  nome_cargo        String   @db.VarChar(100)
+  descricao         String?
+  departamento      String?  @db.VarChar(100)
+  nivel_hierarquico Int?
+  status_ativo      Boolean  @default(true)
+  data_criacao      DateTime @default(now())
+
+  empresa         Empresa      @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  departamentoRel Departamento @relation(fields: [id_departamento], references: [id_departamento], onDelete: Cascade)
+  usuarios        Usuario[]
+
+  @@map("cargos")
+}
+
+model Usuario {
+  id_usuario       Int       @id @default(autoincrement())
+  id_empresa       Int
+  id_cargo         Int?
+  id_permissao     Int
+  nome             String    @db.VarChar(255)
+  email            String    @unique @db.VarChar(255)
+  senha_usuario    String    @db.VarChar(255)
+  telefone         String?   @db.VarChar(20)
+  status_ativo     Boolean   @default(true)
+  data_criacao     DateTime  @default(now())
+  data_atualizacao DateTime  @default(now()) @updatedAt
+  ultimo_login     DateTime?
+
+  empresa                 Empresa                @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  cargo                   Cargo?                 @relation(fields: [id_cargo], references: [id_cargo], onDelete: SetNull)
+  permissao               Permissao              @relation(fields: [id_permissao], references: [id_permissao], onDelete: Restrict)
+  movimentacoesEstoque    MovimentacaoEstoque[]
+  movimentacoesBens       MovimentacaoBem[]
+  relatorios              Relatorio[]
+  logsAuditoria           LogAuditoria[]
+  ticketsSolicitados      Ticket[]               @relation("UsuarioSolicitante")
+  ticketsResponsavel      Ticket[]               @relation("UsuarioResponsavel")
+
+  @@map("usuarios")
+}
+
+model CategoriaProduto {
+  id_categoria      Int      @id @default(autoincrement())
+  id_empresa        Int
+  nome_categoria    String   @db.VarChar(255)
+  descricao         String?
+  tipo_categoria    String?  @db.VarChar(50)
+  vida_util_meses   Int?
+  taxa_depreciacao  Decimal? @db.Decimal(5, 2)
+  status_ativo      Boolean  @default(true)
+  data_criacao      DateTime @default(now())
+
+  empresa  Empresa            @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  produtos EstoqueProduto[]
+  bens     BemPatrimonial[]
+
+  @@map("categorias_produtos")
+}
+
+model EstoqueProduto {
+  id_produto         Int      @id @default(autoincrement())
+  id_empresa         Int
+  id_categoria       Int?
+  codigo String @unique @db.VarChar(255)
+  descricao          String   @db.VarChar(500)
+  quantidade_estoque Int      @default(0)
+  estoque_minimo     Int      @default(0)
+  estoque_maximo     Int?
+  valor              Decimal? @db.Decimal(15, 2)
+  observacoes        String?
+  status_ativo       Boolean  @default(true)
+  data_criacao       DateTime @default(now())
+  data_atualizacao   DateTime @default(now()) @updatedAt
+
+  empresa        Empresa               @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  categoria      CategoriaProduto?     @relation(fields: [id_categoria], references: [id_categoria], onDelete: SetNull)
+  movimentacoes  MovimentacaoEstoque[]
+
+  @@map("estoque_produtos")
+}
+
+model MovimentacaoEstoque {
+  id_mov_estoque Int       @id @default(autoincrement())
+  id_produto     Int
+  id_usuario     Int
+  id_departamento Int?
+  tipo_mov       String    @db.VarChar(50)
+  quantidade     Int
+  data_mov       DateTime  @default(now())
+  motivo         String?   @db.VarChar(500)
+  comprovante    String?   @db.VarChar(500)
+  observacoes    String?
+  saldo_anterior Int?
+  saldo_atual    Int?
+
+  produto      EstoqueProduto @relation(fields: [id_produto], references: [id_produto], onDelete: Cascade)
+  usuario      Usuario        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+  departamento Departamento?  @relation(fields: [id_departamento], references: [id_departamento], onDelete: SetNull)
+
+  @@map("movimentacoes_estoque")
+}
+
+model BemPatrimonial {
+  id_bem            Int      @id @default(autoincrement())
+  id_empresa        Int
+  id_departamento   Int?
+  id_categoria      Int?
+  descricao         String   @db.VarChar(500)
+  numero_serie      String?  @db.VarChar(255)
+  localizacao_atual String?  @db.VarChar(500)
+  status            String?  @db.VarChar(50)
+  observacoes       String?
+  data_criacao      DateTime @default(now())
+  data_atualizacao  DateTime @default(now()) @updatedAt
+
+  empresa         Empresa            @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  departamento    Departamento?      @relation(fields: [id_departamento], references: [id_departamento], onDelete: SetNull)
+  categoria       CategoriaProduto?  @relation(fields: [id_categoria], references: [id_categoria], onDelete: SetNull)
+  movimentacoes   MovimentacaoBem[]
+  depreciacoes    DepreciacaoBem[]
+
+  @@map("bens_patrimoniais")
+}
+
+model MovimentacaoBem {
+  id_movimentacao    Int       @id @default(autoincrement())
+  id_bem             Int
+  id_usuario         Int
+  tipo_movimentacao  String    @db.VarChar(50)
+  data_movimentacao  DateTime  @default(now())
+  observacoes        String?
+  comprovante        String?   @db.VarChar(500)
+  status_movimentacao String?  @db.VarChar(50)
+
+  bem     BemPatrimonial @relation(fields: [id_bem], references: [id_bem], onDelete: Cascade)
+  usuario Usuario        @relation(fields: [id_usuario], references: [id_usuario], onDelete: Cascade)
+
+  @@map("movimentacoes_bens")
+}
+
+model DepreciacaoBem {
+  id_depreciacao       Int      @id @default(autoincrement())
+  id_bem               Int
+  mes_ano_referencia   DateTime @db.Date
+  valor_depreciacao_mes Decimal? @db.Decimal(15, 2)
+  valor_acumulado      Decimal? @db.Decimal(15, 2)
+  valor_contabil       Decimal? @db.Decimal(15, 2)
+  data_calculo         DateTime @default(now())
+
+  bem BemPatrimonial @relation(fields: [id_bem], references: [id_bem], onDelete: Cascade)
+
+  @@map("depreciacao_bens")
+}
+
+model NotaFiscal {
+  id_nf            Int       @id @default(autoincrement())
+  id_empresa       Int
+  numero_nf        String    @db.VarChar(255)
+  serie            String?   @db.VarChar(50)
+  tipo_nf          String    @db.VarChar(50)
+  valor_total      Decimal?  @db.Decimal(15, 2)
+  xml              String?
+  observacoes      String?
+  fornecedor_cnpj  String?   @db.VarChar(18)
+  fornecedor_nome  String?   @db.VarChar(500)
+  data_criacao     DateTime  @default(now())
+  data_atualizacao DateTime?
+
+  empresa Empresa @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+
+  @@map("notas_fiscais")
+}
+
+model Ticket {
+  id_ticket              Int       @id @default(autoincrement())
+  id_empresa             Int
+  id_usuario_solicitante Int
+  id_departamento_solicitante Int?
+  tipo_ticket            String?   @db.VarChar(50)
+  titulo                 String    @db.VarChar(500)
+  descricao              String?
+  prioridade             String?   @db.VarChar(50)
+  status_ticket          String    @db.VarChar(50)
+  data_abertura          DateTime  @default(now())
+  data_limite            DateTime? @db.Date
+  data_conclusao         DateTime?
+  id_usuario_responsavel Int?
+  observacoes_resolucao  String?
+
+  empresa             Empresa       @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  usuarioSolicitante  Usuario       @relation("UsuarioSolicitante", fields: [id_usuario_solicitante], references: [id_usuario], onDelete: Cascade)
+  setorSolicitante    Departamento? @relation(fields: [id_departamento_solicitante], references: [id_departamento], onDelete: SetNull)
+  usuarioResponsavel  Usuario?      @relation("UsuarioResponsavel", fields: [id_usuario_responsavel], references: [id_usuario], onDelete: SetNull)
+
+  @@map("tickets")
+}
+
+model Relatorio {
+  id_relatorio       Int       @id @default(autoincrement())
+  id_empresa         Int
+  id_usuario_gerador Int
+  tipo_relatorio     String    @db.VarChar(100)
+  nome_relatorio     String    @db.VarChar(255)
+  parametros         Json?
+  arquivo_path       String?   @db.VarChar(500)
+  data_geracao       DateTime  @default(now())
+  status_geracao     String?   @db.VarChar(50)
+
+  empresa  Empresa @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  usuario  Usuario @relation(fields: [id_usuario_gerador], references: [id_usuario], onDelete: Cascade)
+
+  @@map("relatorios")
+}
+
+model LogAuditoria {
+  id_log           Int       @id @default(autoincrement())
+  id_empresa       Int
+  id_usuario       Int?
+  modulo           String    @db.VarChar(100)
+  acao             String    @db.VarChar(100)
+  descricao        String?
+  ip_endereco       String?   @db.VarChar(45)
+  user_agent       String?
+  data_hora        DateTime  @default(now())
+  dados_anteriores Json?
+  dados_novos      Json?
+
+  empresa Empresa  @relation(fields: [id_empresa], references: [id_empresa], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [id_usuario], references: [id_usuario], onDelete: SetNull)
+
+  @@map("logs_auditoria")
+}
